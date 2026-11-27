@@ -7,7 +7,7 @@ This branch contains the Electron desktop application. The website is maintained
 Use Node.js 22 LTS and npm on the target platform. Clone the desktop branch and restore dependencies:
 
 ```sh
-git clone --branch desktop https://github.com/Shomesh007/hintio.git
+git clone --branch desktop https://github.com/gurugsv7/hintio.git
 cd hintio
 npm ci
 npm start

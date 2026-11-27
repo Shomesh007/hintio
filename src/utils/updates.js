@@ -1,9 +1,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const RELEASES_URL = 'https://api.github.com/repos/Shomesh007/hintio/releases/latest';
-const PREVIEWS_URL = 'https://api.github.com/repos/Shomesh007/hintio/releases?per_page=20';
-const POLICY_URL = 'https://raw.githubusercontent.com/Shomesh007/hintio/desktop/update-policy.json';
-const DOWNLOAD_ROOT = 'https://github.com/Shomesh007/hintio/releases/download/';
+const RELEASES_URL = 'https://api.github.com/repos/gurugsv7/hintio/releases/latest';
+const PREVIEWS_URL = 'https://api.github.com/repos/gurugsv7/hintio/releases?per_page=20';
+const POLICY_URL = 'https://raw.githubusercontent.com/gurugsv7/hintio/desktop/update-policy.json';
+const DOWNLOAD_ROOT = 'https://github.com/gurugsv7/hintio/releases/download/';
 
 function versionParts(value) {
     const text = String(value || '').replace(/^v/, '');
