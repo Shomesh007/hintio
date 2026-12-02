@@ -1,10 +1,12 @@
 # Hintio production release policy
 
-As of 12 November 2026, public production is 1.0.4. GitHub Latest, website downloads, paid-key dialogs and pending-payment downloads must use:
+As of 3 December 2026, public production is 1.0.14. Releases are published on gurugsv7/hintio, which 1.0.14 and later check for updates. GitHub Latest, website downloads, paid-key dialogs and pending-payment downloads must use:
 
-https://github.com/Shomesh007/hintio/releases/download/v1.0.4/Hintio-1.0.4.Setup.exe
+https://github.com/gurugsv7/hintio/releases/download/v1.0.14/Hintio-1.0.14.Setup.exe
 
-Original installer SHA-256: 6d19663e17895936b7a99458c4759a21c7fc2b1f46fbb29635cbb2e9ea4871ef. Do not rebuild or replace this asset under its old version.
+Installs up to 1.0.13 check Shomesh007/hintio for updates, so 1.0.14 is also published there as Latest to move them over. Releases up to 1.0.13 stay on Shomesh007/hintio (1.0.13 is also on gurugsv7/hintio).
+
+The earlier 1.0.4 production installer is https://github.com/Shomesh007/hintio/releases/download/v1.0.4/Hintio-1.0.4.Setup.exe. Its original SHA-256: 6d19663e17895936b7a99458c4759a21c7fc2b1f46fbb29635cbb2e9ea4871ef. Do not rebuild or replace this asset under its old version.
 
 1.0.6 stays the maintained Store candidate. Keep its source, tests, manifests, final installers/MSIX and reports. Do not point public downloads at it before Store readiness is approved. The Store candidate remains version 1.0.6. This branch packages the separate Windows preview. release-channels.json and website productionRelease.ts explicitly separate these versions.
 
