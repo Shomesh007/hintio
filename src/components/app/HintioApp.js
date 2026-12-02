@@ -714,6 +714,13 @@ export class HintioApp extends LitElement {
         }
 
         this._awaitingNewResponse = false;
+        if (this.sessionActive) {
+            this._track('answer_shown', {
+                answer_number: this.responses.length,
+                source: this._awaitingScreenAnalysis ? this._screenAnalysisMode || 'screen' : 'conversation',
+                session_seconds: this._sessionSeconds(),
+            });
+        }
         this.requestUpdate();
     }
 
@@ -764,13 +771,23 @@ export class HintioApp extends LitElement {
         window.electronAPI?.invoke('analytics:record', event, value)?.catch(() => {});
     }
 
+    // Journey analytics: event names, labels and numbers only, never response or transcript text.
+    _track(event, properties = {}) {
+        window.electronAPI?.invoke('analytics:track', event, properties)?.catch(() => {});
+    }
+
+    _sessionSeconds() {
+        return this.startTime ? Math.round((Date.now() - this.startTime) / 1000) : 0;
+    }
+
     recordCompletedAnswer() {
         if (!this.sessionActive || this._recordedSessionAnswer) return;
         this._recordedSessionAnswer = true;
         this._recordUsage('session_answered', 'completed');
+        this._track('first_answer', { seconds_after_start: this._sessionSeconds(), profile: this.selectedProfile });
     }
 
-    async _endSessionToHome() {
+    async _endSessionToHome(endedBy = 'user') {
         const endedAt = Date.now();
         hintio.stopCapture();
         if (window.electronAPI) {
@@ -784,6 +801,12 @@ export class HintioApp extends LitElement {
             const minutes = Math.max(0, endedAt - this.startTime) / 60000;
             const duration = minutes < 1 ? 'under_1m' : minutes < 5 ? '1_to_5m' : minutes < 15 ? '5_to_15m' : '15m_plus';
             this._recordUsage('session_ended', duration);
+            this._track('session_summary', {
+                duration_seconds: this._sessionSeconds(),
+                answers: this.responses.length,
+                ended_by: endedBy,
+                profile: this.selectedProfile,
+            });
         }
         this.sessionActive = false;
         this.startTime = null;
@@ -805,7 +828,7 @@ export class HintioApp extends LitElement {
         const sessionLimitMinutes = sessionLimitMs ? Math.round(sessionLimitMs / 60000) : 15;
         this.setStatus(`Session timed out after ${sessionLimitMinutes} minutes. Returning to home.`);
         try {
-            await this._endSessionToHome();
+            await this._endSessionToHome('timeout');
         } finally {
             this._sessionTimeoutHandled = false;
         }
@@ -935,6 +958,11 @@ export class HintioApp extends LitElement {
         this._recordedSessionAnswer = false;
         this._recordUsage('session_started');
         this._recordUsage('session_profile', this.selectedProfile);
+        this._track('session_settings', {
+            profile: this.selectedProfile,
+            language: String(this.selectedLanguage || ''),
+            image_quality: String(this.selectedImageQuality || ''),
+        });
     }
 
     async handleAPIKeyHelp() {

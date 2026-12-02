@@ -4,7 +4,7 @@ if (!process.windowsStore && require('electron-squirrel-startup')) {
 
 require('dotenv').config();
 
-const { app, BrowserWindow, shell, ipcMain, dialog, nativeImage, safeStorage } = require('electron');
+const { app, BrowserWindow, shell, ipcMain, dialog, nativeImage, safeStorage, net } = require('electron');
 const { UpdateService } = require('./utils/updates');
 const { isStoreDistribution, StoreUpdateService } = require('./utils/distribution');
 const { refreshWindowsIcon } = require('./utils/windowsIcon');
@@ -14,9 +14,13 @@ const { execFileSync } = require('child_process');
 const { createWindow } = require('./utils/window');
 const { setupProviderRuntimeIpcHandlers, stopMacOSAudioCapture, sendToRenderer, clearRuntimeProviderSecrets } = require('./utils/providerRuntime');
 const storage = require('./storage');
-const { createUsageAnalytics, forgetInstallId } = require('./utils/usageAnalytics');
+const { createUsageAnalytics, forgetInstallId, getInstallId } = require('./utils/usageAnalytics');
+const { createPostHog } = require('./utils/posthog');
+const posthogConfig = require('./utils/posthogConfig');
 const { url: supabaseUrl } = require('./utils/supabaseConfig');
 let recordUsage = null;
+let posthog = null;
+let analyticsFlushedOnQuit = false;
 const { initTelegramBot, startPolling, stopPolling } = require('./utils/telegramBot');
 const { enforceIpcRateLimit } = require('./utils/abuseProtection');
 const { sanitizeText, ensureSafeUrl, ensureFilePath, ensureSafeFilename, ensurePlainObject } = require('./utils/inputValidation');
@@ -226,13 +230,38 @@ app.whenReady().then(async () => {
         endpoint: app.isPackaged ? `${supabaseUrl.replace(/\/$/, '')}/functions/v1/product-analytics` : process.env.HINTIO_ANALYTICS_URL,
         version: app.getVersion(),
         distribution: isStoreDistribution(app) ? 'store' : 'installer',
+        linkInstallId: Boolean(posthogConfig.key),
     });
+    posthog = createPostHog({
+        apiKey: posthogConfig.key,
+        host: posthogConfig.host,
+        isEnabled: () => storage.getPreferences().usageAnalytics === true,
+        getDistinctId: () => {
+            const id = getInstallId(storage.getConfigDir());
+            return id ? `install_${id}` : null;
+        },
+        version: app.getVersion(),
+        distribution: isStoreDistribution(app) ? 'store' : 'installer',
+        // Chromium's network stack: uses system proxy settings and connects faster than Node's fetch here.
+        fetchImpl: (url, init) => net.fetch(url, init),
+    });
+    const fromMainWindow = event => event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame;
     ipcMain.handle('analytics:record', (event, name, value) => {
-        if (event.sender === mainWindow?.webContents && event.senderFrame === event.sender.mainFrame) {
-            void recordUsage(name, value);
-        }
+        if (!fromMainWindow(event)) return;
+        void recordUsage(name, value);
+        if (name === 'session_started') posthog.capture(name, { audio_mode: storage.getPreferences().audioMode });
+        else posthog.capture(name, typeof value === 'string' ? { value } : {});
     });
+    // Journey events with short labels and numbers only (see utils/posthog.js).
+    ipcMain.handle('analytics:track', (event, name, properties) => {
+        if (fromMainWindow(event)) posthog.capture(name, properties);
+    });
+    ipcMain.on('view-changed', (event, view) => {
+        if (fromMainWindow(event) && typeof view === 'string') posthog.capture('$screen', { $screen_name: view });
+    });
+    const firstLaunch = !fs.existsSync(path.join(storage.getConfigDir(), 'usage-analytics-id'));
     void recordUsage('app_launched');
+    posthog.capture('app_opened', { first_launch: firstLaunch });
 
     createMainWindow();
     setupUpdateNotices();
@@ -254,7 +283,14 @@ app.on('window-all-closed', () => {
     }
 });
 
-app.on('before-quit', () => {
+app.on('before-quit', event => {
+    // Send the exit and anything still queued before the app closes (at most 4 seconds).
+    if (posthog && !analyticsFlushedOnQuit) {
+        analyticsFlushedOnQuit = true;
+        event.preventDefault();
+        posthog.shutdown('quit').finally(() => app.quit());
+        return;
+    }
     stopMacOSAudioCapture();
     if (telegramPollingActive) {
         stopPolling();
@@ -460,7 +496,10 @@ function setupStorageIpcHandlers() {
     ipcMain.handle('storage:update-preference', async (event, key, value) => {
         try {
             storage.updatePreference(key, value);
-            if (key === 'usageAnalytics' && value === false) forgetInstallId(storage.getConfigDir());
+            if (key === 'usageAnalytics' && value === false) {
+                posthog?.discard();
+                forgetInstallId(storage.getConfigDir());
+            }
             if (process.platform === 'win32' && key === 'hideFromTaskbar') {
                 mainWindow?.setSkipTaskbar(value);
             }

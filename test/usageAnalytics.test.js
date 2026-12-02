@@ -90,6 +90,27 @@ test('app launches report first or returning from whether an install ID exists',
     assert.notEqual(events[2].actorId, events[0].actorId, 'a deleted install ID is not reused');
 });
 
+test('with PostHog on, hintio.tech links also carry the install ID so the site can join the person', async t => {
+    const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'hintio-link-'));
+    t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+    const storage = {
+        getPreferences: () => ({ usageAnalytics: true }),
+        getConfig: () => ({ onboarded: true, cloudConsent: true }),
+        getConfigDir: () => directory,
+    };
+    const record = createUsageAnalytics({
+        storage,
+        endpoint: 'https://collector.invalid',
+        version: '1.0.13',
+        distribution: 'installer',
+        fetchEvent: async () => ({}),
+        linkInstallId: true,
+    });
+    const hash = new URL(record.linkUrl('https://www.hintio.tech/pricing')).hash;
+    const installId = fs.readFileSync(path.join(directory, 'usage-analytics-id'), 'utf8').trim();
+    assert.match(hash, new RegExp(`^#hl=[0-9a-f-]{36}&hd=${installId}$`));
+});
+
 test('hintio.tech links carry a one-time code that the install also reports', async t => {
     const { events, record } = setup(t);
     const url = record.linkUrl('https://www.hintio.tech/get-started');

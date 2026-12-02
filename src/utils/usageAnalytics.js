@@ -46,7 +46,7 @@ function forgetInstallId(directory) {
     }
 }
 
-function createUsageAnalytics({ storage, endpoint, version, distribution, fetchEvent = fetch }) {
+function createUsageAnalytics({ storage, endpoint, version, distribution, fetchEvent = fetch, linkInstallId = false }) {
     let queued = 0;
     let pending = Promise.resolve();
 
@@ -106,7 +106,9 @@ function createUsageAnalytics({ storage, endpoint, version, distribution, fetchE
             if (parsed.protocol !== 'https:' || !linkHosts.has(parsed.hostname) || parsed.hash) return url;
             if (storage.getPreferences().usageAnalytics !== true || !storage.getConfig().cloudConsent) return url;
             const code = randomUUID();
-            parsed.hash = `hl=${code}`;
+            // With PostHog on, the install ID also goes in the fragment (never sent to the web host) so the site can join this person.
+            const installId = linkInstallId ? getInstallId(storage.getConfigDir()) : null;
+            parsed.hash = installId ? `hl=${code}&hd=${installId}` : `hl=${code}`;
             void record('web_link_opened', code);
             return parsed.toString();
         } catch {
@@ -117,4 +119,4 @@ function createUsageAnalytics({ storage, endpoint, version, distribution, fetchE
     return record;
 }
 
-module.exports = { createUsageAnalytics, forgetInstallId };
+module.exports = { createUsageAnalytics, forgetInstallId, getInstallId };

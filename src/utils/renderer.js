@@ -1249,6 +1249,14 @@ async function captureFrameToBase64(imageQuality = null) {
     return base64data;
 }
 
+// Reports that an error happened and its type only. Messages and stacks can contain private text, so they stay local.
+if (typeof window !== 'undefined' && window.addEventListener) {
+    const reportError = (kind, error) =>
+        ipcRenderer?.invoke('analytics:track', 'app_error', { kind, error_type: String(error?.name || 'Error') })?.catch(() => {});
+    window.addEventListener('error', event => reportError('renderer', event.error));
+    window.addEventListener('unhandledrejection', event => reportError('promise', event.reason));
+}
+
 function recordScreenshotUsage(feature) {
     ipcRenderer?.invoke('analytics:record', 'feature_used', feature)?.catch(() => {});
 }
@@ -1542,6 +1550,9 @@ ipcRenderer.on('telegram-text-received', async (event, data) => {
 function handleShortcut(shortcutKey) {
     console.log('[SHORTCUT] handleShortcut called with:', shortcutKey);
     const currentView = hintio.getCurrentView();
+    if (typeof shortcutKey === 'string') {
+        ipcRenderer?.invoke('analytics:track', 'shortcut_used', { shortcut: shortcutKey, view: String(currentView || '') })?.catch(() => {});
+    }
     console.log('[SHORTCUT] currentView:', currentView);
 
     if (shortcutKey === 'dual-screenshot') {

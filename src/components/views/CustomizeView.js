@@ -975,7 +975,8 @@ export class CustomizeView extends LitElement {
                     <p>
                         Shares a random install ID, app version, app launches, setup progress, session milestones, and feature usage. When you open
                         hintio.tech from the app, a one-time link code connects that visit to this install. Never includes screenshots, audio,
-                        transcripts, or your access key. Turning this off also deletes the install ID.
+                        transcripts, or your access key. Screens, shortcuts, session length, answer counts and error types are sent to PostHog, our
+                        analytics provider, which also receives your IP address. Turning this off also deletes the install ID.
                     </p>
                 </div>
                 <div class="privacy-support">

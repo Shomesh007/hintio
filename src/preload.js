@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 const invokeChannels = new Set([
     'analytics:record',
+    'analytics:track',
     'auth:calibration-analyze',
     'auth:calibration-transcribe',
     'clear-runtime-provider-secrets',

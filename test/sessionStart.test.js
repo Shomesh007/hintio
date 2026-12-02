@@ -77,6 +77,7 @@ test('a first-time user goes straight from an approved key to the assistant with
 
     assert.equal(app.currentView, 'assistant');
     assert.equal(app.sessionActive, true);
+    const settings = calls.pop();
     assert.deepEqual(calls, [
         'save-token',
         ['validate-and-initialize', 'interview', 'en-US'],
@@ -85,6 +86,11 @@ test('a first-time user goes straight from an approved key to the assistant with
         ['analytics:record', 'session_started', undefined],
         ['analytics:record', 'session_profile', 'interview'],
     ]);
+    // The properties object is created inside the app's sandbox, so compare it by value.
+    assert.equal(
+        JSON.stringify(settings),
+        JSON.stringify(['analytics:track', 'session_settings', { profile: 'interview', language: 'en-US', image_quality: '' }])
+    );
 });
 
 test('overlapping start requests open one session and one capture', async () => {
