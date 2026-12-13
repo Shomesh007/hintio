@@ -22,7 +22,7 @@ export default function DownloadPage({ onDownload, onPreviewDownload }: { onDown
                     <ul>
                         <li>Starting a session with Ctrl+Enter and the Start button together now opens only one session.</li>
                         <li>Choose whether Hintio appears in the Windows taskbar under Settings → Appearance.</li>
-                        <li>Get a free key from Pricing using the link below the access-key field.</li>
+                        {productionRelease.freeTrialsEnabled && <li>Get a free key from Pricing using the link below the access-key field.</li>}
                         <li>Onboarding has a shorter Terms and Privacy Policy screen.</li>
                         <li>Usage analytics measures onboarding, activation, and session modes when the backend is available.</li>
                         <li>You can turn analytics off in Settings → Privacy &amp; Data.</li>
