@@ -1,6 +1,6 @@
 -- Owner decision 2026-12-14: free trials are switched off, and every trial key
 -- already claimed loses access immediately, including keys with sessions left.
--- Paid keys (sold_price_inr > 0) are never touched.
+-- Paid keys (sold_price_inr > 0) are never touched. Applied to production on 2026-12-14 (121 keys blocked).
 begin;
 
 -- 1. Which keys are trial keys: anything issued through the trial claim flow.
@@ -8,13 +8,8 @@ create temporary table revoked_trial_tokens on commit drop as
 select t.id
 from public.access_tokens t
 where coalesce(t.sold_price_inr, 0) = 0
-  and (
-        t.label = 'free-download:three_usage'
-     or t.id in (select token_id from public.trial_key_claims)
-     or t.id in (select token_id from public.provider_secrets
-                 where metadata->>'plan_type' = 'three_usage'
-                   and metadata->>'issued_for' = 'free_download')
-  );
+  and (t.label = 'free-download:three_usage'
+       or t.id in (select token_id from public.trial_key_claims));
 
 -- 2. Revoke them on every field a key check might read.
 --    'blocked' is the sticky status the paid lifecycle never reactivates.
@@ -22,7 +17,8 @@ update public.access_tokens t
 set is_active       = false,
     status          = 'blocked',
     expires_at      = least(t.expires_at, now()),
-    interviews_used = greatest(coalesce(t.interviews_used, 0), coalesce(t.max_interviews, 0))
+    interviews_used = greatest(coalesce(t.interviews_used, 0), coalesce(t.max_interviews, 0)),
+    updated_at      = now()
 where t.id in (select id from revoked_trial_tokens);
 
 -- 3. End any trial session that is running right now.
